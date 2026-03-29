@@ -1,0 +1,226 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heart Race Ultra 💖</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: url('devinnah.jpg') center/cover no-repeat;
+    font-family: 'Arial', sans-serif;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(255,0,128,0.15);
+    pointer-events: none;
+  }
+
+  #welcome, #game, #winner, #countdown {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 2em;
+    color: #fff;
+    text-align: center;
+  }
+
+  #welcome button, #winner button {
+    margin: 10px;
+    padding: 15px 30px;
+    font-size: 1em;
+    cursor: pointer;
+    border-radius: 10px;
+    border: none;
+    background: #ff6b81;
+    color: white;
+    transition: 0.3s;
+  }
+
+  #welcome button:hover, #winner button:hover {
+    background: #ff4757;
+  }
+
+  .heart, .emoji {
+    position: absolute;
+    font-size: 2em;
+    pointer-events: auto;
+    user-select: none;
+  }
+
+  @keyframes fall {
+    0% { top: -50px; }
+    100% { top: 100vh; }
+  }
+
+  .fall {
+    animation: fall linear 4s;
+  }
+
+  .pop {
+    animation: popAnim 0.5s forwards;
+  }
+
+  @keyframes popAnim {
+    0% { transform: scale(1); opacity:1; }
+    100% { transform: scale(2); opacity:0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="overlay"></div>
+
+<div id="welcome">
+  <div>Who is playing today? 💖</div>
+  <button onclick="choosePlayer('Eltone')">Eltone</button>
+  <button onclick="choosePlayer('Devinnah')">Devinnah</button>
+</div>
+
+<div id="countdown" style="display:none;"></div>
+
+<div id="game" style="display:none;">
+  <div id="score">Score: 0</div>
+</div>
+
+<div id="winner" style="display:none;">
+  <div id="winnerMessage"></div>
+  <button onclick="restartGame()">Play Again 💖</button>
+</div>
+
+<audio id="loveMusic" src="love-song.mp3" loop autoplay></audio>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  // ✅ Your Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyARRFrklsi2gJA1yYzqO48sk3yNgh8xVmY",
+    authDomain: "heart-race-game.firebaseapp.com",
+    databaseURL: "https://heart-race-game-default-rtdb.firebaseio.com/",
+    projectId: "heart-race-game",
+    storageBucket: "heart-race-game.firebasestorage.app",
+    messagingSenderId: "224285438430",
+    appId: "1:224285438430:web:f3be95ae8346d4f",
+    measurementId: "G-6G5RLNQ5KK"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  let playerName = '';
+  let score = 0;
+  let hearts = [];
+  let gameStarted = false;
+
+  function choosePlayer(name) {
+    playerName = name;
+    document.getElementById('welcome').style.display = 'none';
+    db.ref('players/' + playerName).set({ online: true, score: 0 });
+    waitForOtherPlayer();
+  }
+
+  function waitForOtherPlayer() {
+    db.ref('players').on('value', snapshot => {
+      const players = snapshot.val();
+      if(players && Object.keys(players).length === 2 && !gameStarted) {
+        startCountdown();
+      }
+    });
+  }
+
+  function startCountdown() {
+    const countdown = document.getElementById('countdown');
+    countdown.style.display = 'flex';
+    let counter = 3;
+    countdown.innerText = counter;
+    const interval = setInterval(() => {
+      counter--;
+      if(counter > 0) countdown.innerText = counter;
+      else {
+        clearInterval(interval);
+        countdown.style.display = 'none';
+        startGame();
+      }
+    }, 1000);
+  }
+
+  function startGame() {
+    gameStarted = true;
+    document.getElementById('game').style.display = 'flex';
+    spawnHeart();
+    spawnBackgroundEmojis();
+  }
+
+  function spawnHeart() {
+    const heart = document.createElement('div');
+    heart.className = 'heart fall';
+    heart.innerText = '💖';
+    heart.style.left = Math.random() * window.innerWidth + 'px';
+    document.body.appendChild(heart);
+    hearts.push(heart);
+
+    heart.addEventListener('click', () => {
+      score++;
+      document.getElementById('score').innerText = 'Score: ' + score;
+      db.ref('players/' + playerName).update({ score });
+      heart.classList.add('pop');
+      setTimeout(() => heart.remove(), 500);
+      checkWinner();
+    });
+
+    setTimeout(spawnHeart, 800);
+  }
+
+  function spawnBackgroundEmojis() {
+    const emojiChars = ['💌','😍','🥰','💘','💝'];
+    setInterval(() => {
+      const emoji = document.createElement('div');
+      emoji.className = 'emoji fall';
+      emoji.innerText = emojiChars[Math.floor(Math.random()*emojiChars.length)];
+      emoji.style.left = Math.random() * window.innerWidth + 'px';
+      emoji.style.fontSize = (Math.random()*2+1)+'em';
+      document.body.appendChild(emoji);
+      setTimeout(() => emoji.remove(), 4000);
+    }, 300);
+  }
+
+  function checkWinner() {
+    if(score >= 5) {
+      db.ref('winner').set({ name: playerName });
+      showWinner(playerName);
+    }
+  }
+
+  db.ref('winner').on('value', snapshot => {
+    const winnerData = snapshot.val();
+    if(winnerData && winnerData.name !== playerName) {
+      showWinner(winnerData.name);
+    }
+  });
+
+  function showWinner(name) {
+    document.getElementById('game').style.display = 'none';
+    document.getElementById('winner').style.display = 'flex';
+    document.getElementById('winnerMessage').innerText = `🎉 Congratulations ${name}! 💖\nYou’ve captured my heart today! 😘`;
+    hearts.forEach(h => h.remove());
+  }
+
+  function restartGame() {
+    db.ref('players').remove();
+    db.ref('winner').remove();
+    location.reload();
+  }
+</script>
+</body>
+</html>
